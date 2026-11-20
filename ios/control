@@ -1,0 +1,8 @@
+Package: com.taisen.ikisaku
+Name: Ikisaku
+Version: 0.4.0
+Architecture: iphoneos-arm
+Description: Lector nativo para iPad con biblioteca local y motor Suwayomi
+Maintainer: TaisenDev
+Author: TaisenDev
+Depends: firmware (>= 8.0)

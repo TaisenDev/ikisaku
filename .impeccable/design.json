@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "title": "Diseño de Ikisaku",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "Tinta"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Superficie"
+      },
+      "header": {
+        "role": "neutral",
+        "displayName": "Navegación"
+      },
+      "text": {
+        "role": "text",
+        "displayName": "Papel cálido"
+      },
+      "muted": {
+        "role": "text",
+        "displayName": "Malva"
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Coral"
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "tres-columnas",
+        "value": "650px"
+      },
+      {
+        "name": "cuatro-columnas",
+        "value": "950px"
+      }
+    ]
+  },
+  "narrative": {
+    "overview": "La biblioteca muestra portadas, estado de lectura y acceso a la actividad reciente. El coral señala las acciones y el manga prioritario.",
+    "keyCharacteristics": [
+      "Biblioteca primero",
+      "Prioridad persistente",
+      "Controles de lectura sobre fondo negro"
+    ]
+  }
+}

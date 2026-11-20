@@ -1,0 +1,7 @@
+.theos/
+packages/
+artifacts/
+ios/Resources/Info.plist
+*.log
+*.deb
+*.sqlite*
