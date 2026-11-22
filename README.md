@@ -1,6 +1,6 @@
 # Ikisaku
 
-Lector de manga nativo para iPad mini de primera generación, con Objective-C, UIKit, SQLite y un bridge compatible con Suwayomi. Ikisaku 0.4.0 abre en Biblioteca y conserva el identificador `com.taisen.ikisaku` para actualizar la instalación de iOS 8.4.1.
+Lector de manga nativo para iPad mini de primera generación, con Objective-C, UIKit, SQLite y un bridge compatible con Suwayomi. Ikisaku 0.4.1 abre en Biblioteca y conserva el identificador `com.taisen.ikisaku` para actualizar la instalación de iOS 8.4.1.
 
 ## Lectura y organización
 
@@ -41,3 +41,7 @@ El archivo `Library/Ikisaku/Ikisaku.sqlite` se conserva con sus capítulos, hist
 | `Features` | Biblioteca, actividad, exploración, ficha, lector y ajustes |
 
 Creado por TaisenDev. [Perfil en GitHub](https://github.com/TaisenDev)
+
+## Releases
+
+Consulta el [flujo de preparación y publicación](RELEASING.md) y el [historial de cambios](CHANGELOG.md).

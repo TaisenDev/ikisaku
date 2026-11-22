@@ -26,6 +26,7 @@ static void IKBlockDirectImageHost(NSString *host) { if(!host.length)return;@syn
 @implementation IKImageWaiter @end
 @interface IKImagePending : NSObject
 @property(strong)NSURLSessionDataTask *task;
+@property(strong)NSOperation *decodeOperation;
 @property(strong)NSMutableArray *waiters;
 @property(copy)NSString *key;
 @property(copy)NSString *path;
@@ -37,6 +38,17 @@ static void IKBlockDirectImageHost(NSString *host) { if(!host.length)return;@syn
 static NSCache *imageCache;
 static NSMutableDictionary *imageLoads;
 static NSMutableDictionary *IKImageLoads(void) {static dispatch_once_t once;dispatch_once(&once,^{imageLoads=[NSMutableDictionary new];});return imageLoads;}
+
+static NSOperationQueue *IKImageDecoder(void) {
+    static NSOperationQueue *queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        queue = [NSOperationQueue new];
+        queue.name = @"com.taisen.ikisaku.image-decoder";
+        queue.maxConcurrentOperationCount = 2;
+    });
+    return queue;
+}
 static NSUInteger IKImageMaximumDimension(int width,int height,NSUInteger requested) {
     if(width<=0||height<=0)return MAX((NSUInteger)96,MIN((NSUInteger)4096,requested?:512));
     NSUInteger target=MAX((NSUInteger)96,MIN((NSUInteger)4096,requested?:512));double longest=MAX(width,height),shortest=MIN(width,height),aspect=longest/shortest,scale=MIN(1.0,(double)target/longest);
@@ -69,6 +81,31 @@ static void IKFinishImageLoad(NSString *key,IKImagePending *pending,UIImage *ima
     if(image){IKCachedImage *entry=[IKCachedImage new];entry.image=image;entry.expires=[NSDate dateWithTimeIntervalSinceNow:300];[[IKImageView cache]setObject:entry forKey:key cost:cost];}
     for(IKImageWaiter *waiter in pending.waiters){IKImageView *view=waiter.view;if(!view||![view.representedPath isEqual:waiter.path])continue;view.task=nil;if(image){view.image=image;if(view.didLoad)view.didLoad(image);}else if(view.didFail)view.didFail();}
 }
+static void IKStartImageRequest(NSString *key, IKImagePending *pending, NSURLRequest *request, BOOL allowProxyFallback);
+
+static void IKScheduleImageDecode(NSString *key, IKImagePending *pending, NSData *data, BOOL allowProxyFallback) {
+    if (IKImageLoads()[key] != pending) return;
+    NSUInteger maxPixels = pending.maxPixels;
+    NSBlockOperation *operation = [NSBlockOperation new];
+    __weak NSBlockOperation *weakOperation = operation;
+    [operation addExecutionBlock:^{
+        if (weakOperation.isCancelled) return;
+        NSUInteger cost = 0;
+        UIImage *image = IKDecodeImage(data, maxPixels, &cost);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (IKImageLoads()[key] != pending) return;
+            pending.decodeOperation = nil;
+            if (!image && allowProxyFallback && pending.fallback) {
+                IKStartImageRequest(key, pending, pending.fallback, NO);
+            } else {
+                IKFinishImageLoad(key, pending, image, cost);
+            }
+        });
+    }];
+    pending.decodeOperation = operation;
+    [IKImageDecoder() addOperation:operation];
+}
+
 static void IKStartImageRequest(NSString *key,IKImagePending *pending,NSURLRequest *request,BOOL allowProxyFallback) {
     if(IKImageLoads()[key]!=pending||!request)return;IKAPI *api=[IKAPI shared];
     pending.task=[api.imageSession dataTaskWithRequest:request completionHandler:^(NSData *data,NSURLResponse *response,NSError *error){
@@ -78,7 +115,7 @@ static void IKStartImageRequest(NSString *key,IKImagePending *pending,NSURLReque
             dispatch_async(dispatch_get_main_queue(),^{if(IKImageLoads()[key]==pending&&pending.fallback)IKStartImageRequest(key,pending,pending.fallback,NO);});return;
         }
         if(error||status!=200||!data.length){dispatch_async(dispatch_get_main_queue(),^{IKFinishImageLoad(key,pending,nil,0);});return;}
-        dispatch_async(dispatch_get_main_queue(),^{if(IKImageLoads()[key]!=pending)return;NSUInteger maxPixels=pending.maxPixels;dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{NSUInteger cost=0;UIImage *image=IKDecodeImage(data,maxPixels,&cost);if(!image&&allowProxyFallback){dispatch_async(dispatch_get_main_queue(),^{if(IKImageLoads()[key]==pending&&pending.fallback)IKStartImageRequest(key,pending,pending.fallback,NO);});return;}dispatch_async(dispatch_get_main_queue(),^{IKFinishImageLoad(key,pending,image,cost);});});});
+        dispatch_async(dispatch_get_main_queue(), ^{ IKScheduleImageDecode(key, pending, data, allowProxyFallback); });
     }];for(IKImageWaiter *waiter in pending.waiters)waiter.view.task=pending.task;[pending.task resume];
 }
 static void IKSubscribeImage(IKImageView *view,NSString *path,NSString *key,NSUInteger maxPixels,NSURLRequest *request,NSURLRequest *fallback) {
@@ -88,7 +125,7 @@ static void IKSubscribeImage(IKImageView *view,NSString *path,NSString *key,NSUI
     pending=[IKImagePending new];pending.key=key;pending.path=path;pending.maxPixels=maxPixels;pending.fallback=fallback;pending.waiters=[NSMutableArray new];[pending.waiters addObject:waiter];IKImageLoads()[key]=pending;view.task=nil;IKStartImageRequest(key,pending,request,fallback!=nil);
 }
 static void IKUnsubscribeImage(IKImageView *view,NSString *key) {
-    if(!key.length)return;void(^remove)(void)=^{IKImagePending *pending=IKImageLoads()[key];if(!pending)return;NSIndexSet *matches=[pending.waiters indexesOfObjectsPassingTest:^BOOL(IKImageWaiter *w,NSUInteger i,BOOL *stop){return w.view==view;}];if(matches.count)[pending.waiters removeObjectsAtIndexes:matches];if(!pending.waiters.count){[pending.task cancel];[IKImageLoads()removeObjectForKey:key];}};
+    if(!key.length)return;void(^remove)(void)=^{IKImagePending *pending=IKImageLoads()[key];if(!pending)return;NSIndexSet *matches=[pending.waiters indexesOfObjectsPassingTest:^BOOL(IKImageWaiter *w,NSUInteger i,BOOL *stop){return w.view==view||!w.view;}];if(matches.count)[pending.waiters removeObjectsAtIndexes:matches];if(!pending.waiters.count){[pending.task cancel];[pending.decodeOperation cancel];pending.decodeOperation=nil;[IKImageLoads()removeObjectForKey:key];}};
     if([NSThread isMainThread])remove();else dispatch_async(dispatch_get_main_queue(),remove);
 }
 
@@ -99,12 +136,15 @@ static void IKUnsubscribeImage(IKImageView *view,NSString *key) {
 - (void)load:(NSString *)path {[self load:path maxPixelSize:0];}
 - (void)load:(NSString *)path maxPixelSize:(NSUInteger)targetPixelSize {
     NSString *oldKey=self.imageKey;IKUnsubscribeImage(self,oldKey);self.task=nil;self.imageKey=nil;self.representedPath=path;self.backgroundColor=IKHeader();self.image=nil;if(!path.length)return;
-    NSString *key=[[IKAPI shared]imageCacheKeyForPath:path];self.imageKey=key;IKCachedImage *cached=[[[self class]cache]objectForKey:key];
+    CGFloat needed = MAX(self.bounds.size.width, self.bounds.size.height) * [UIScreen mainScreen].scale * 2;
+    NSUInteger maxPixels = (NSUInteger)MAX(96, MIN(2048, targetPixelSize ?: (NSUInteger)(needed > 0 ? needed : 512)));
+    maxPixels = ((maxPixels + 63) / 64) * 64;
+    NSString *key = [NSString stringWithFormat:@"%lu:%@", (unsigned long)maxPixels, [[IKAPI shared] imageCacheKeyForPath:path]];
+    self.imageKey=key;IKCachedImage *cached=[[[self class]cache]objectForKey:key];
     if(cached&&[cached.expires timeIntervalSinceNow]>0){self.image=cached.image;if(self.didLoad)self.didLoad(cached.image);return;}if(cached)[[[self class]cache]removeObjectForKey:key];
     NSURLRequest *proxy=[[IKAPI shared]imageRequest:path];NSURL *direct=[[IKAPI shared]directImageURLForPath:path];BOOL tryDirect=direct&&!IKDirectImageHostIsBlocked(direct.host);NSURLRequest *request=proxy;
     if(tryDirect){NSMutableURLRequest *directRequest=[NSMutableURLRequest requestWithURL:direct cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:12];[directRequest setValue:@"image/jpeg,image/png,image/gif,image/*;q=0.8,*/*;q=0.5" forHTTPHeaderField:@"Accept"];NSString *referer=[[IKAPI shared]directImageRefererForPath:path];if(referer.length)[directRequest setValue:referer forHTTPHeaderField:@"Referer"];directRequest.HTTPShouldHandleCookies=NO;request=directRequest;}
     if(!request){if(self.didFail)self.didFail();return;}
-    CGFloat needed=MAX(self.bounds.size.width,self.bounds.size.height)*[UIScreen mainScreen].scale*2;NSUInteger maxPixels=(NSUInteger)MAX(96,MIN(2048,targetPixelSize?: (NSUInteger)(needed>0?needed:512)));
     IKSubscribeImage(self,path,key,maxPixels,request,tryDirect?proxy:nil);
 }
 @end
