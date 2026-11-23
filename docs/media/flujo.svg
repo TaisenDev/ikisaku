@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="132" viewBox="0 0 720 132" role="img" aria-labelledby="title">
+<title id="title">Ikisaku: Explorar, Biblioteca, Lector</title>
+<rect width="720" height="132" rx="16" fill="#241F29"/>
+<path d="M240 21v90m240-90v90" fill="none" stroke="#FFA696" opacity=".25"/>
+<g font-family="system-ui, sans-serif">
+<text x="28" y="56" fill="#FFA696" font-size="22" font-weight="700">Explorar</text>
+<text x="28" y="86" fill="#F8F0ED" font-size="15">Activa una fuente</text>
+<text x="268" y="56" fill="#FFA696" font-size="22" font-weight="700">Biblioteca</text>
+<text x="268" y="86" fill="#F8F0ED" font-size="15">Organiza tus mangas</text>
+<text x="508" y="56" fill="#FFA696" font-size="22" font-weight="700">Lector</text>
+<text x="508" y="86" fill="#F8F0ED" font-size="15">Retoma tu página</text>
+</g>
+</svg>
