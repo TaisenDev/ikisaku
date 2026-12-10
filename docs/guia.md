@@ -44,4 +44,4 @@ Creado por TaisenDev. [Perfil en GitHub](https://github.com/TaisenDev)
 
 ## Releases
 
-Consulta el [flujo de preparación y publicación](../RELEASING.md) y el [historial de cambios](../CHANGELOG.md).
+Las versiones y los cambios de cada versión se publican en [GitHub Releases](https://github.com/TaisenDev/ikisaku/releases).

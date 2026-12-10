@@ -18,6 +18,6 @@ El lector ofrece desplazamiento vertical, páginas en ambos sentidos y zoom. Las
 
 Con Theos y el SDK iOS 16.5 preparado para ARMv7, ejecuta `bash ios/build.sh`. El paquete queda en `ios/artifacts/`.
 
-[Guía del bridge y de los datos](docs/guia.md) · [Releases](RELEASING.md) · [Cambios](CHANGELOG.md)
+[Guía del bridge y de los datos](docs/guia.md) · [Versiones y cambios](https://github.com/TaisenDev/ikisaku/releases)
 
 Creado por [TaisenDev](https://github.com/TaisenDev).
